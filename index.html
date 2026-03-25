@@ -1326,6 +1326,11 @@ async function renderStats(c) {
 
 let profileView = 'main';
 
+function openEditProfile() {
+  profileView = 'edit';
+  renderScreen();
+}
+
 async function renderProfile(c) {
   if (profileView === 'edit') { renderEditProfile(c); return; }
 
@@ -1385,15 +1390,13 @@ async function renderProfile(c) {
 
     <!-- Settings -->
     <div class="card" style="padding:4px 0">
-      ${[
-        {label:'Editar Perfil', action:'profileView="edit";renderScreen()'},
-        {label:'Notificações', action:''},
-        {label:'Pagamentos', action:''},
-        {label:'Privacidade', action:''},
-        {label:'Ajuda & Suporte', action:''}
-      ].map((item, i) => `
-        <div onclick="${item.action}" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;${i > 0 ? 'border-top:1px solid var(--border)' : ''};cursor:pointer">
-          <span style="font-size:14px;font-weight:500">${item.label}</span>
+      <div onclick="openEditProfile()" style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;cursor:pointer">
+        <span style="font-size:14px;font-weight:500">Editar Perfil</span>
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--text-dim)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+      ${['Notificações','Pagamentos','Privacidade','Ajuda & Suporte'].map(item => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-top:1px solid var(--border);cursor:pointer">
+          <span style="font-size:14px;font-weight:500">${item}</span>
           <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--text-dim)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
         </div>
       `).join('')}
