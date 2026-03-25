@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Stop Smoke — Pare de Fumar</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --mint: #0FD68C; --mint-dark: #0AB775; --mint-glow: rgba(15,214,140,0.15);
+  --blue: #3478F6; --blue-glow: rgba(52,120,246,0.12);
+  --red: #FF4757; --red-glow: rgba(255,71,87,0.12);
+  --gold: #FFB800; --silver: #94A3B8; --bronze: #CD7F32;
+  --bg: #0A0E17; --bg-card: #131A2B; --bg-input: #1A2340;
+  --border: rgba(255,255,255,0.06);
+  --text: #F1F5F9; --text-muted: #64748B; --text-dim: #475569;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { background: #050810; font-family: 'SF Pro Display','Segoe UI',-apple-system,sans-serif; color: var(--text); display: flex; justify-content: center; align-items: center; min-height: 100vh; }
+::-webkit-scrollbar { width: 0; height: 0; }
+button { cursor: pointer; font-family: inherit; }
+button:active { opacity: 0.85; }
+input { font-family: inherit; }
+
+@keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.5; } }
+@keyframes confetti {
+  0% { transform: translateY(0) rotate(0deg); opacity:1; }
+  100% { transform: translateY(-60px) rotate(360deg); opacity:0; }
+}
+
+.fade-in { animation: fadeUp 0.4s ease; }
+.mono { font-family: 'JetBrains Mono', monospace; }
+
+/* ── Phone Shell ─────────────────────────── */
+#app {
+  width: 100%; max-width: 420px; height: 100vh; max-height: 820px;
+  display: flex; flex-direction: column;
+  background: var(--bg); border-radius: 32px; overflow: hidden;
+  box-shadow: 0 0 80px rgba(0,0,0,0.5); position: relative;
+}
+#status-bar {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 10px 24px 0; font-size: 13px; font-weight: 600; color: var(--text-muted);
+  flex-shrink: 0;
+}
+#content { flex: 1; overflow-y: auto; overflow-x: hidden; padding-bottom: 90px; }
+.screen { padding: 0 20px 24px; }
+.screen-header { padding: 16px 0 24px; }
+.screen-header h1 { font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+.screen-header p { margin-top: 6px; font-size: 14px; color: var(--text-muted); }
+
+/* ── Cards ────────────────────────────────── */
+.card {
+  background: var(--bg-card); border-radius: 20px; padding: 20px;
+  border: 1px solid var(--border); margin-bottom: 16px;
+}
+.card-sm { border-radius: 16px; padding: 14px 12px; }
+
+/* ── Tab Bar ──────────────────────────────── */
+#tab-bar {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: rgba(10,14,23,0.92); backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  display: flex; justify-content: space-around; align-items: flex-end;
+  padding: 8px 8px 20px; z-index: 100;
+}
+.tab-btn {
+  background: none; border: none; color: var(--text-dim);
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  padding: 6px 12px; border-radius: 12px; transition: all 0.2s; min-width: 48px;
+}
+.tab-btn.active { color: var(--mint); transform: translateY(-2px); }
+.tab-btn span { font-size: 10px; font-weight: 500; }
+.tab-btn.active span { font-weight: 700; color: var(--mint); }
+.tab-fab {
+  width: 58px; height: 58px; border-radius: 50%;
+  background: linear-gradient(135deg, var(--mint), var(--mint-dark));
+  border: 4px solid var(--bg); color: #000;
+  display: flex; align-items: center; justify-content: center;
+  transition: all 0.25s cubic-bezier(0.34,1.56,0.64,1);
+  transform: translateY(-10px); flex-shrink: 0; padding: 0;
+  box-shadow: 0 6px 28px var(--mint-glow), 0 2px 8px rgba(0,0,0,0.3);
+}
+.tab-fab.active { transform: translateY(-14px) scale(1.1); }
+
+/* ── Login Screen ─────────────────────────── */
+#login-screen {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  height: 100%; padding: 40px 30px; text-align: center;
+}
+#login-screen .logo { font-size: 64px; margin-bottom: 16px; }
+#login-screen h1 { font-size: 32px; font-weight: 800; margin-bottom: 8px; }
+#login-screen p { color: var(--text-muted); margin-bottom: 32px; font-size: 15px; }
+#login-screen input {
+  width: 100%; padding: 16px 20px; border-radius: 14px;
+  background: var(--bg-input); border: 1px solid var(--border);
+  color: var(--text); font-size: 15px; margin-bottom: 12px; outline: none;
+  transition: border-color 0.2s;
+}
+#login-screen input:focus { border-color: var(--mint); }
+#login-screen input::placeholder { color: var(--text-dim); }
+.btn-primary {
+  width: 100%; padding: 18px; border-radius: 16px;
+  background: linear-gradient(135deg, var(--mint), var(--mint-dark));
+  border: none; color: #000; font-size: 16px; font-weight: 700;
+  box-shadow: 0 8px 32px var(--mint-glow); transition: all 0.3s;
+}
+.btn-primary:disabled { opacity: 0.5; }
+.error-msg { color: var(--red); font-size: 13px; margin-bottom: 12px; }
+
+/* ── Loading ──────────────────────────────── */
+.loading { display: flex; align-items: center; justify-content: center; padding: 40px; }
+.spinner { width: 32px; height: 32px; border: 3px solid var(--border); border-top-color: var(--mint); border-radius: 50%; animation: spin 0.8s linear infinite; }
+.skeleton { background: var(--bg-input); border-radius: 8px; animation: pulse 1.5s infinite; }
+
+/* ── Specific components ──────────────────── */
+.badge-pos {
+  width: 24px; height: 24px; border-radius: 8px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; color: #000; flex-shrink: 0;
+}
+.badge-pos.p1 { background: var(--gold); }
+.badge-pos.p2 { background: var(--silver); }
+.badge-pos.p3 { background: var(--bronze); }
+.badge-pos.pn { background: rgba(255,255,255,0.05); color: var(--text-muted); }
+
+.podium-col {
+  flex: 1; display: flex; flex-direction: column; align-items: center;
+}
+.podium-bar {
+  width: 100%; border-radius: 16px 16px 0 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  border-bottom: none;
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <!-- Status Bar -->
+  <div id="status-bar">
+    <span>9:41</span>
+    <div style="display:flex;gap:6px;align-items:center">
+      <svg width="16" height="12" fill="currentColor" viewBox="0 0 16 12"><rect x="0" y="3" width="3" height="9" rx="1"/><rect x="4.5" y="1" width="3" height="11" rx="1"/><rect x="9" y="0" width="3" height="12" rx="1"/><rect x="13" y="2" width="3" height="10" rx="1"/></svg>
+      <svg width="16" height="12" fill="none" viewBox="0 0 24 16"><path d="M1 8a11 11 0 0122 0" stroke="currentColor" stroke-width="2"/><path d="M5 11a7 7 0 0114 0" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="14" r="2" fill="currentColor"/></svg>
+      <svg width="26" height="12" viewBox="0 0 28 13"><rect x="0" y="1" width="24" height="11" rx="2.5" stroke="currentColor" stroke-width="1.2" fill="none"/><rect x="25" y="4" width="2.5" height="5" rx="1" fill="currentColor"/><rect x="1.5" y="2.5" width="16" height="8" rx="1.5" fill="var(--mint)"/></svg>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div id="content"></div>
+
+  <!-- Tab Bar (hidden until logged in) -->
+  <div id="tab-bar" style="display:none">
+    <button class="tab-btn active" data-tab="home" onclick="switchTab('home')">
+      <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z"/><path d="M9 21V12h6v9"/></svg>
+      <span>Home</span>
+    </button>
+    <button class="tab-btn" data-tab="ranking" onclick="switchTab('ranking')">
+      <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="3"/><path d="M3 21v-2a4 4 0 014-4h4a4 4 0 014 4v2"/><circle cx="17" cy="7" r="2.5"/><path d="M21 21v-1.5a3 3 0 00-2-2.83"/></svg>
+      <span>Grupos</span>
+    </button>
+    <button class="tab-fab" data-tab="register" onclick="switchTab('register')">
+      <svg width="26" height="26" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="tab-btn" data-tab="stats" onclick="switchTab('stats')">
+      <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="8" width="4" height="13" rx="1"/><rect x="17" y="4" width="4" height="17" rx="1"/></svg>
+      <span>Stats</span>
+    </button>
+    <button class="tab-btn" data-tab="profile" onclick="switchTab('profile')">
+      <svg width="24" height="24" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0112 0v1"/></svg>
+      <span>Perfil</span>
+    </button>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// State & API
+// ═══════════════════════════════════════════════════════════
+
+const API = window.location.protocol === 'file:' ? 'http://localhost:8000' : '';
+let token = localStorage.getItem('qb_token') || null;
+let currentUser = null;
+let currentTab = 'home';
+let todayCount = 0;
+
+// Cache
+let cache = { history: null, challenges: null, rankings: null, stats: null };
+
+async function api(method, path, body = null) {
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+  };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (res.status === 204) return null;
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.detail || 'Erro');
+  return data;
+}
+
+// ═══════════════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════════════
+
+const $ = id => document.getElementById(id);
+const el = (tag, attrs = {}, ...children) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'style' && typeof v === 'object') Object.assign(e.style, v);
+    else if (k.startsWith('on')) e[k] = v;
+    else if (k === 'className') e.className = v;
+    else if (k === 'innerHTML') e.innerHTML = v;
+    else e.setAttribute(k, v);
+  }
+  for (const c of children) {
+    if (typeof c === 'string') e.appendChild(document.createTextNode(c));
+    else if (c) e.appendChild(c);
+  }
+  return e;
+};
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  const days = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+  const months = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+  return { day: days[d.getDay()], short: `${d.getDate()} ${months[d.getMonth()]}` };
+}
+
+function cigColor(n) {
+  return n <= 2 ? 'var(--mint)' : n <= 5 ? 'var(--gold)' : 'var(--red)';
+}
+
+function makeSparklineSVG(data, color = 'var(--mint)', w = 100, h = 50) {
+  if (!data || data.length < 2) return '';
+  const max = Math.max(...data, 1), min = Math.min(...data, 0), range = max - min || 1;
+  const pts = data.map((v, i) => {
+    const x = (i / (data.length - 1)) * w;
+    const y = h - ((v - min) / range) * (h - 8) - 4;
+    return `${x},${y}`;
+  });
+  const last = pts[pts.length - 1].split(',');
+  return `<svg width="${w}" height="${h}" style="overflow:visible">
+    <defs><linearGradient id="spk" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${color}" stop-opacity="0.25"/><stop offset="100%" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="0,${h} ${pts.join(' ')} ${w},${h}" fill="url(#spk)"/>
+    <polyline points="${pts.join(' ')}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${color}" stroke="var(--bg)" stroke-width="2"/>
+  </svg>`;
+}
+
+function makeBarChart(data, labels, highlightIdx = -1) {
+  const max = Math.max(...data, 1);
+  let html = '<div style="display:flex;align-items:flex-end;gap:6px;height:100px;padding:0 4px">';
+  data.forEach((v, i) => {
+    const isH = i === highlightIdx;
+    const h = (v / max) * 70;
+    html += `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
+      <span class="mono" style="font-size:11px;font-weight:600;color:${isH ? 'var(--mint)' : 'var(--text-muted)'}">${v}</span>
+      <div style="width:100%;height:${Math.max(h, 4)}px;background:${isH ? 'linear-gradient(180deg,var(--mint),var(--mint-dark))' : 'rgba(255,255,255,0.06)'};border-radius:6px;${isH ? 'box-shadow:0 4px 20px var(--mint-glow)' : ''}"></div>
+      <span style="font-size:10px;color:var(--text-dim);font-weight:500">${labels[i] || ''}</span>
+    </div>`;
+  });
+  html += '</div>';
+  return html;
+}
+
+// ═══════════════════════════════════════════════════════════
+// Tab Navigation
+// ═══════════════════════════════════════════════════════════
+
+function switchTab(tab) {
+  currentTab = tab;
+  document.querySelectorAll('#tab-bar .tab-btn, #tab-bar .tab-fab').forEach(b => {
+    b.classList.toggle('active', b.dataset.tab === tab);
+  });
+  $('content').scrollTo({ top: 0, behavior: 'smooth' });
+  renderScreen();
+}
+
+async function renderScreen() {
+  const c = $('content');
+  c.innerHTML = '<div class="loading"><div class="spinner"></div></div>';
+  try {
+    switch (currentTab) {
+      case 'home': await renderHome(c); break;
+      case 'register': await renderRegister(c); break;
+      case 'ranking': await renderRanking(c); break;
+      case 'stats': await renderStats(c); break;
+      case 'profile': await renderProfile(c); break;
+    }
+  } catch (err) {
+    c.innerHTML = `<div class="screen fade-in" style="text-align:center;padding-top:60px">
+      <p style="font-size:48px;margin-bottom:16px">⚠️</p>
+      <h2 style="margin-bottom:8px">Erro de Conexão</h2>
+      <p style="color:var(--text-muted);margin-bottom:24px">Verifique se o servidor está rodando:<br><code class="mono" style="color:var(--mint)">python3 server.py</code></p>
+      <button class="btn-primary" style="max-width:200px;margin:0 auto" onclick="renderScreen()">Tentar novamente</button>
+    </div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Login Screen
+// ═══════════════════════════════════════════════════════════
+
+function showLogin() {
+  $('tab-bar').style.display = 'none';
+  const c = $('content');
+  c.innerHTML = '';
+  const screen = el('div', { id: 'login-screen', className: 'fade-in' });
+  screen.innerHTML = `
+    <div class="logo">🚭</div>
+    <h1>Stop Smoke</h1>
+    <p>Pare de fumar com seus amigos.<br>Apostas, ranking e motivação.</p>
+    <div id="login-error" class="error-msg" style="display:none"></div>
+    <input id="login-email" type="email" placeholder="Email" value="joao@demo.com">
+    <input id="login-pass" type="password" placeholder="Senha" value="123456">
+    <button class="btn-primary" id="login-btn" onclick="doLogin()">Entrar</button>
+    <p style="margin-top:16px;font-size:13px;color:var(--text-muted)">
+      Não tem conta? <span style="color:var(--mint);font-weight:600;cursor:pointer" onclick="showRegisterAccount()">Criar conta</span>
+    </p>
+    <p style="margin-top:12px;font-size:12px;color:var(--text-dim)">
+      Demo: joao@demo.com / 123456
+    </p>
+  `;
+  c.appendChild(screen);
+}
+
+function showRegisterAccount() {
+  $('tab-bar').style.display = 'none';
+  const c = $('content');
+  c.innerHTML = '';
+  const screen = el('div', { id: 'login-screen', className: 'fade-in' });
+  screen.innerHTML = `
+    <div class="logo">🚭</div>
+    <h1>Criar Conta</h1>
+    <p>Junte-se ao Stop Smoke e pare de fumar com seus amigos.</p>
+    <div id="reg-error" class="error-msg" style="display:none"></div>
+    <input id="reg-name" type="text" placeholder="Seu nome completo">
+    <input id="reg-email" type="email" placeholder="Email">
+    <input id="reg-pass" type="password" placeholder="Senha (mín. 6 caracteres)">
+    <input id="reg-pass2" type="password" placeholder="Confirmar senha">
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;justify-content:center">
+      <p style="font-size:12px;color:var(--text-muted);width:100%;text-align:center;margin-bottom:4px">Escolha seu avatar:</p>
+      ${['🧑','👨','👩','🧔','👧','👦','👴','👵','🧑‍💻','💪'].map((av, i) =>
+        `<button onclick="selectAvatar(this,'${av}')" class="avatar-pick" style="width:44px;height:44px;border-radius:14px;background:${i===0?'rgba(15,214,140,0.15)':'var(--bg-input)'};border:2px solid ${i===0?'var(--mint)':'var(--border)'};font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer">${av}</button>`
+      ).join('')}
+    </div>
+    <input type="hidden" id="reg-avatar" value="🧑">
+    <button class="btn-primary" id="reg-btn" onclick="doRegister()">Criar Conta</button>
+    <p style="margin-top:16px;font-size:13px;color:var(--text-muted)">
+      Já tem conta? <span style="color:var(--mint);font-weight:600;cursor:pointer" onclick="showLogin()">Fazer login</span>
+    </p>
+  `;
+  c.appendChild(screen);
+}
+
+function selectAvatar(btn, avatar) {
+  document.querySelectorAll('.avatar-pick').forEach(b => {
+    b.style.background = 'var(--bg-input)';
+    b.style.borderColor = 'var(--border)';
+  });
+  btn.style.background = 'rgba(15,214,140,0.15)';
+  btn.style.borderColor = 'var(--mint)';
+  $('reg-avatar').value = avatar;
+}
+
+async function doRegister() {
+  const name = $('reg-name').value.trim();
+  const email = $('reg-email').value.trim();
+  const pass = $('reg-pass').value;
+  const pass2 = $('reg-pass2').value;
+  const avatar = $('reg-avatar').value;
+  const btn = $('reg-btn');
+  const err = $('reg-error');
+  err.style.display = 'none';
+
+  if (!name || !email) { err.textContent = 'Preencha nome e email'; err.style.display = 'block'; return; }
+  if (pass.length < 6) { err.textContent = 'Senha deve ter no mínimo 6 caracteres'; err.style.display = 'block'; return; }
+  if (pass !== pass2) { err.textContent = 'As senhas não coincidem'; err.style.display = 'block'; return; }
+
+  btn.disabled = true;
+  btn.textContent = 'Criando conta...';
+  try {
+    const data = await api('POST', '/api/auth/register', { name, email, password: pass, avatar });
+    token = data.access_token;
+    currentUser = data.user;
+    localStorage.setItem('qb_token', token);
+    $('tab-bar').style.display = 'flex';
+    switchTab('home');
+  } catch (e) {
+    err.textContent = e.message;
+    err.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Criar Conta';
+  }
+}
+
+async function doLogin() {
+  const email = $('login-email').value;
+  const pass = $('login-pass').value;
+  const btn = $('login-btn');
+  const err = $('login-error');
+  err.style.display = 'none';
+  btn.disabled = true;
+  btn.textContent = 'Entrando...';
+  try {
+    const data = await api('POST', '/api/auth/login', { email, password: pass });
+    token = data.access_token;
+    currentUser = data.user;
+    localStorage.setItem('qb_token', token);
+    $('tab-bar').style.display = 'flex';
+    switchTab('home');
+  } catch (e) {
+    err.textContent = e.message;
+    err.style.display = 'block';
+    btn.disabled = false;
+    btn.textContent = 'Entrar';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Home Screen
+// ═══════════════════════════════════════════════════════════
+
+async function renderHome(c) {
+  const [history, challenges, stats] = await Promise.all([
+    api('GET', '/api/consumption/history?days=7'),
+    api('GET', '/api/challenges/my'),
+    api('GET', '/api/stats/me'),
+  ]);
+  cache.history = history;
+  cache.challenges = challenges;
+  cache.stats = stats;
+
+  const todayLog = history.find(h => h.date === new Date().toISOString().split('T')[0]);
+  const todayCigs = todayLog ? todayLog.cigarettes_count : 0;
+  todayCount = todayCigs;
+  const yesterdayLog = history[1];
+  const yesterdayCigs = yesterdayLog ? yesterdayLog.cigarettes_count : 0;
+  const diff = todayCigs - yesterdayCigs;
+  const last7 = history.slice(0, 7).reverse().map(h => h.cigarettes_count);
+  const days7labels = history.slice(0, 7).reverse().map(h => formatDate(h.date).day);
+
+  const activeChallenge = challenges.find(ch => ch.status === 'active');
+
+  let rankingHtml = '';
+  if (activeChallenge) {
+    let rankData;
+    try { rankData = await api('GET', `/api/rankings/${activeChallenge.id}`); } catch(e) { rankData = null; }
+    cache.rankings = rankData;
+    if (rankData) {
+      const top3 = rankData.entries.slice(0, 3);
+      rankingHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+          <div>
+            <h3 style="font-size:16px;font-weight:700">🏆 ${activeChallenge.name}</h3>
+            <p style="margin-top:4px;font-size:13px;color:var(--text-muted)">${rankData.entries.length} participantes • ${activeChallenge.duration_type === 'monthly' ? 'Mensal' : activeChallenge.duration_days + ' dias'}</p>
+          </div>
+          <div class="mono" style="padding:6px 12px;border-radius:12px;background:rgba(255,184,0,0.1);color:var(--gold);font-size:14px;font-weight:700">R$${rankData.prize_pool}</div>
+        </div>
+        ${top3.map((e, i) => `
+          <div style="display:flex;align-items:center;gap:12px;padding:10px 0;${i > 0 ? 'border-top:1px solid var(--border)' : ''}">
+            <span class="badge-pos p${i < 3 ? i + 1 : 'n'}">${i + 1}</span>
+            <span style="font-size:20px">${e.user_avatar}</span>
+            <span style="flex:1;font-size:14px;font-weight:600;color:${e.user_id === currentUser.id ? 'var(--mint)' : 'var(--text)'}">${e.user_id === currentUser.id ? 'Você' : e.user_name}</span>
+            <span class="mono" style="font-size:14px;font-weight:700;color:var(--text-muted)">${e.total_cigarettes} 🚬</span>
+          </div>
+        `).join('')}
+        <div style="display:flex;align-items:center;gap:6px;margin-top:12px">
+          <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span style="font-size:12px;color:var(--text-muted)">${rankData.days_remaining} dias restantes</span>
+        </div>
+      `;
+    }
+  }
+
+  c.innerHTML = `<div class="screen fade-in">
+    <!-- Header -->
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 0 24px">
+      <div>
+        <p style="font-size:14px;color:var(--text-muted);font-weight:500">Olá, ${currentUser.name.split(' ')[0]} 👋</p>
+        <h1 style="margin-top:4px;font-size:26px;font-weight:800;letter-spacing:-0.5px">Dashboard</h1>
+      </div>
+      <div style="width:42px;height:42px;border-radius:14px;background:var(--bg-card);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;position:relative">
+        <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
+      </div>
+    </div>
+
+    <!-- Hero Card -->
+    <div style="background:linear-gradient(135deg,#0B3D2E 0%,var(--bg-card) 60%);border-radius:24px;padding:24px;margin-bottom:16px;border:1px solid rgba(15,214,140,0.12);position:relative;overflow:hidden">
+      <div style="position:absolute;top:-40px;right:-40px;width:140px;height:140px;border-radius:50%;background:rgba(15,214,140,0.06)"></div>
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;position:relative">
+        <div>
+          <p style="font-size:13px;color:var(--mint);font-weight:600;text-transform:uppercase;letter-spacing:1.2px">Hoje</p>
+          <div style="display:flex;align-items:baseline;gap:8px;margin:8px 0">
+            <span class="mono" style="font-size:52px;font-weight:800;letter-spacing:-3px">${todayCigs}</span>
+            <span style="font-size:16px;color:var(--text-muted);font-weight:500">cigarros</span>
+          </div>
+          <div style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;background:${diff <= 0 ? 'var(--mint-glow)' : 'var(--red-glow)'};color:${diff <= 0 ? 'var(--mint)' : 'var(--red)'};font-size:13px;font-weight:600">
+            ${diff <= 0 ? '↓' : '↑'} ${Math.abs(diff)} vs ontem
+          </div>
+        </div>
+        <div style="text-align:right">
+          ${makeSparklineSVG(last7)}
+          <p style="font-size:11px;color:var(--text-dim);margin-top:6px">Últimos 7 dias</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quick Stats -->
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:20px">
+      <div class="card card-sm">
+        <div style="color:var(--gold);display:flex;align-items:center;gap:6px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 23c-4.97 0-8-3.58-8-7.5 0-3.07 2.17-5.82 3.5-7.15.38-.38 1.02-.1 1.04.43.06 1.86.77 3.38 2.03 4.1.2.11.45-.02.42-.24-.24-1.6.26-3.7 1.58-5.93.24-.4.82-.42 1.07-.03C15.48 10.08 17 12.82 17 15.5 17 19.42 14.97 23 12 23z"/></svg>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:500">Streak</span>
+        </div>
+        <span class="mono" style="font-size:18px;font-weight:800;margin-top:8px;display:block">${stats.current_streak}d</span>
+      </div>
+      <div class="card card-sm">
+        <div style="color:var(--mint);display:flex;align-items:center;gap:6px">
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 100 7h5a3.5 3.5 0 110 7H6"/></svg>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:500">Economia</span>
+        </div>
+        <span class="mono" style="font-size:18px;font-weight:800;margin-top:8px;display:block">R$${stats.money_saved}</span>
+      </div>
+      <div class="card card-sm">
+        <div style="color:var(--red);display:flex;align-items:center;gap:6px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          <span style="font-size:11px;color:var(--text-muted);font-weight:500">Melhor</span>
+        </div>
+        <span class="mono" style="font-size:18px;font-weight:800;margin-top:8px;display:block">${stats.best_day} cig</span>
+      </div>
+    </div>
+
+    <!-- Active Challenge -->
+    ${activeChallenge ? `
+      <div style="margin-bottom:20px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <h2 style="font-size:18px;font-weight:700">Desafio Ativo</h2>
+          <span style="font-size:12px;color:var(--mint);font-weight:600;cursor:pointer" onclick="switchTab('ranking')">Ver todos →</span>
+        </div>
+        <div class="card">${rankingHtml}</div>
+      </div>
+    ` : ''}
+
+    <!-- Weekly -->
+    <div>
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:12px">Esta Semana</h2>
+      <div class="card">${last7.length > 0 ? makeBarChart(last7, days7labels, last7.length - 1) : '<p style="color:var(--text-muted);text-align:center">Sem dados esta semana</p>'}</div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// Register Screen
+// ═══════════════════════════════════════════════════════════
+
+async function renderRegister(c) {
+  const todayLog = await api('GET', '/api/consumption/today');
+  todayCount = todayLog ? todayLog.cigarettes_count : 0;
+  const history = await api('GET', '/api/consumption/history?days=7');
+
+  const today = new Date();
+  const dayNames = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+  const monthNames = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+
+  c.innerHTML = `<div class="screen fade-in">
+    <div class="screen-header">
+      <h1>Registro Diário</h1>
+      <p>${dayNames[today.getDay()]}, ${today.getDate()} de ${monthNames[today.getMonth()]} ${today.getFullYear()}</p>
+    </div>
+
+    <!-- Counter -->
+    <div class="card" style="border-radius:28px;padding:40px 24px;display:flex;flex-direction:column;align-items:center;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--mint),var(--blue))"></div>
+      <p style="font-size:14px;color:var(--text-muted);font-weight:500;margin-bottom:20px">Cigarros fumados hoje</p>
+      <div style="display:flex;align-items:center;gap:24px;margin-bottom:24px">
+        <button onclick="adjustCount(-1)" style="width:56px;height:56px;border-radius:18px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);display:flex;align-items:center;justify-content:center">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M5 12h14"/></svg>
+        </button>
+        <span id="cig-count" class="mono" style="font-size:72px;font-weight:800;letter-spacing:-2px;transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1)">${todayCount}</span>
+        <button onclick="adjustCount(1)" style="width:56px;height:56px;border-radius:18px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);display:flex;align-items:center;justify-content:center">
+          <svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+      <p id="cig-msg" style="font-size:13px;font-weight:600;color:var(--mint)"></p>
+      <div id="confetti-container" style="position:absolute;top:50%;left:50%;pointer-events:none"></div>
+    </div>
+
+    <!-- Save Button -->
+    <button id="save-btn" class="btn-primary" style="margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px" onclick="saveConsumption()">
+      Registrar
+    </button>
+
+    <!-- History -->
+    <div style="margin-top:28px">
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:14px">Últimos Registros</h2>
+      ${history.slice(1, 6).map(r => {
+        const fd = formatDate(r.date);
+        return `<div style="display:flex;align-items:center;padding:14px 16px;background:var(--bg-card);border-radius:14px;border:1px solid var(--border);margin-bottom:8px">
+          <div style="flex:1">
+            <span style="font-size:14px;font-weight:600">${fd.day}</span>
+            <span style="font-size:12px;color:var(--text-muted);margin-left:8px">${fd.short}</span>
+          </div>
+          <span class="mono" style="font-size:18px;font-weight:800;color:${cigColor(r.cigarettes_count)}">${r.cigarettes_count}</span>
+          <span style="font-size:12px;color:var(--text-dim);margin-left:4px">🚬</span>
+        </div>`;
+      }).join('')}
+    </div>
+  </div>`;
+  updateCigMsg();
+}
+
+function adjustCount(delta) {
+  todayCount = Math.max(0, todayCount + delta);
+  const el = $('cig-count');
+  el.textContent = todayCount;
+  el.style.transform = 'scale(1.15)';
+  setTimeout(() => el.style.transform = 'scale(1)', 200);
+  updateCigMsg();
+}
+
+function updateCigMsg() {
+  const msg = $('cig-msg');
+  if (!msg) return;
+  if (todayCount === 0) { msg.textContent = '🎉 Incrível! Zero cigarros!'; msg.style.color = 'var(--mint)'; }
+  else if (todayCount <= 2) { msg.textContent = 'Ótimo progresso! Continue assim!'; msg.style.color = 'var(--mint)'; }
+  else if (todayCount <= 5) { msg.textContent = 'Bom, tente reduzir amanhã'; msg.style.color = 'var(--gold)'; }
+  else { msg.textContent = 'Amanhã será melhor!'; msg.style.color = 'var(--red)'; }
+}
+
+async function saveConsumption() {
+  const btn = $('save-btn');
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner" style="width:20px;height:20px;border-width:2px"></div>';
+  try {
+    await api('POST', '/api/consumption/log', { cigarettes_count: todayCount });
+    btn.innerHTML = '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg> Salvo!';
+    btn.style.background = 'var(--mint-dark)';
+    if (todayCount === 0) showConfetti();
+    setTimeout(() => {
+      btn.disabled = false;
+      btn.innerHTML = 'Registrar';
+      btn.style.background = '';
+    }, 2000);
+  } catch(e) {
+    btn.innerHTML = 'Erro — tente novamente';
+    btn.disabled = false;
+  }
+}
+
+function showConfetti() {
+  const container = $('confetti-container');
+  if (!container) return;
+  const emojis = ['🎉','🎊','⭐','✨','💪','🏆'];
+  for (let i = 0; i < 12; i++) {
+    const span = document.createElement('span');
+    span.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+    span.style.cssText = `position:absolute;font-size:${16 + Math.random()*12}px;animation:confetti 1s ease forwards;animation-delay:${i*60}ms;left:${(Math.random()-0.5)*120}px;`;
+    container.appendChild(span);
+  }
+  setTimeout(() => container.innerHTML = '', 1500);
+}
+
+// ═══════════════════════════════════════════════════════════
+// Grupos / Ranking Screen
+// ═══════════════════════════════════════════════════════════
+
+let groupsView = 'list'; // list, detail, create, join
+
+async function renderRanking(c) {
+  switch (groupsView) {
+    case 'create': renderCreateChallenge(c); return;
+    case 'join': renderJoinChallenge(c); return;
+    case 'detail': await renderChallengeDetail(c); return;
+  }
+
+  const challenges = await api('GET', '/api/challenges/my');
+  const active = challenges.filter(ch => ch.status === 'active');
+  const created = challenges.filter(ch => ch.status === 'created');
+  const finished = challenges.filter(ch => ch.status === 'finished');
+
+  c.innerHTML = `<div class="screen fade-in">
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 0 8px">
+      <div class="screen-header" style="padding:0"><h1>Grupos</h1><p>Seus desafios e competições</p></div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div style="display:flex;gap:10px;margin-bottom:24px">
+      <button onclick="groupsView='create';renderScreen()" style="flex:1;padding:14px;border-radius:16px;background:linear-gradient(135deg,var(--mint),var(--mint-dark));border:none;color:#000;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Criar Desafio
+      </button>
+      <button onclick="groupsView='join';renderScreen()" style="flex:1;padding:14px;border-radius:16px;background:var(--bg-card);border:1px solid var(--border);color:var(--text);font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+        Entrar com Código
+      </button>
+    </div>
+
+    <!-- Active Challenges -->
+    ${active.length > 0 ? `
+      <h2 style="font-size:16px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--mint);display:inline-block"></span> Ativos
+      </h2>
+      ${active.map(ch => renderChallengeCard(ch, 'active')).join('')}
+    ` : ''}
+
+    <!-- Created (waiting to start) -->
+    ${created.length > 0 ? `
+      <h2 style="font-size:16px;font-weight:700;margin:20px 0 12px;display:flex;align-items:center;gap:8px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--gold);display:inline-block"></span> Aguardando Início
+      </h2>
+      ${created.map(ch => renderChallengeCard(ch, 'created')).join('')}
+    ` : ''}
+
+    <!-- Finished -->
+    ${finished.length > 0 ? `
+      <h2 style="font-size:16px;font-weight:700;margin:20px 0 12px;display:flex;align-items:center;gap:8px">
+        <span style="width:8px;height:8px;border-radius:50%;background:var(--text-dim);display:inline-block"></span> Finalizados
+      </h2>
+      ${finished.map(ch => renderChallengeCard(ch, 'finished')).join('')}
+    ` : ''}
+
+    ${challenges.length === 0 ? `
+      <div style="text-align:center;padding:40px 0">
+        <p style="font-size:48px;margin-bottom:16px">🏆</p>
+        <h2 style="margin-bottom:8px">Nenhum desafio ainda</h2>
+        <p style="color:var(--text-muted)">Crie um desafio ou entre com um código de convite!</p>
+      </div>
+    ` : ''}
+  </div>`;
+}
+
+function renderChallengeCard(ch, type) {
+  const colors = { active: 'var(--mint)', created: 'var(--gold)', finished: 'var(--text-dim)' };
+  const icons = { active: '⚡', created: '⏳', finished: '✅' };
+  const statusText = { active: 'Em andamento', created: 'Aguardando', finished: 'Finalizado' };
+  const myRank = ch.rankings.find(r => r.user_id === currentUser.id);
+  const pool = ch.prize_amount > 0 ? ch.prize_amount : ch.bet_amount * ch.participants.length;
+
+  return `<div onclick="selectedChallengeId=${ch.id};groupsView='detail';renderScreen()" style="display:flex;align-items:center;gap:14px;padding:16px;background:var(--bg-card);border-radius:18px;margin-bottom:10px;border:1px solid var(--border);cursor:pointer;transition:all 0.2s">
+    <div style="width:48px;height:48px;border-radius:16px;background:${colors[type]}15;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">${icons[type]}</div>
+    <div style="flex:1;min-width:0">
+      <span style="font-size:15px;font-weight:700;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${ch.name}</span>
+      <div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+        <span style="font-size:12px;color:${colors[type]};font-weight:600">${statusText[type]}</span>
+        <span style="font-size:12px;color:var(--text-dim)">•</span>
+        <span style="font-size:12px;color:var(--text-muted)">👥 ${ch.participants.length}</span>
+        ${myRank && type === 'active' ? `<span style="font-size:12px;color:var(--text-dim)">•</span><span style="font-size:12px;color:var(--text-muted)">${myRank.position}º lugar</span>` : ''}
+      </div>
+    </div>
+    <div style="text-align:right;flex-shrink:0">
+      ${pool > 0 ? `<span class="mono" style="font-size:14px;font-weight:700;color:var(--gold)">R$${pool}</span>` : ''}
+      <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--text-dim)" stroke-width="2" stroke-linecap="round" style="display:block;margin-left:auto;margin-top:4px"><path d="M9 18l6-6-6-6"/></svg>
+    </div>
+  </div>`;
+}
+
+let selectedChallengeId = null;
+
+async function renderChallengeDetail(c) {
+  let ch, rank;
+  try {
+    ch = await api('GET', `/api/challenges/${selectedChallengeId}`);
+    if (ch.status === 'active' || ch.status === 'finished') {
+      rank = await api('GET', `/api/rankings/${selectedChallengeId}`);
+    }
+  } catch(e) {
+    c.innerHTML = `<div class="screen fade-in" style="text-align:center;padding-top:60px"><p>Erro ao carregar desafio</p></div>`;
+    return;
+  }
+
+  const entries = rank ? rank.entries : [];
+  const sorted = [...entries].sort((a, b) => a.position - b.position);
+  const isCreator = ch.creator_id === currentUser.id;
+  const pool = ch.prize_amount > 0 ? ch.prize_amount : ch.bet_amount * ch.participants.length;
+
+  // Podium
+  let podiumHtml = '';
+  if (sorted.length >= 3) {
+    const podiumOrder = [sorted[1], sorted[0], sorted[2]];
+    const podiumPos = [2, 1, 3];
+    const heights = { 1: 120, 2: 90, 3: 75 };
+    const colors = { 1: 'var(--gold)', 2: 'var(--silver)', 3: 'var(--bronze)' };
+    podiumHtml = `<div style="display:flex;align-items:flex-end;justify-content:center;gap:8px;margin-bottom:20px;padding:0 10px">
+      ${podiumOrder.map((u, idx) => {
+        const pos = podiumPos[idx];
+        return `<div class="podium-col">
+          <span style="font-size:32px;margin-bottom:8px">${u.user_avatar}</span>
+          <span style="font-size:12px;font-weight:700;color:${u.user_id === currentUser.id ? 'var(--mint)' : 'var(--text)'};margin-bottom:8px">${u.user_id === currentUser.id ? 'Você' : u.user_name}</span>
+          <div class="podium-bar" style="height:${heights[pos]}px;background:linear-gradient(180deg,${colors[pos]}22,${colors[pos]}08);border:1px solid ${colors[pos]}33">
+            <span style="font-size:24px;font-weight:900;color:${colors[pos]}">${pos}º</span>
+            <span class="mono" style="font-size:14px;font-weight:700;color:var(--text-muted)">${u.total_cigarettes} 🚬</span>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  // Action buttons for creator
+  let actionHtml = '';
+  if (isCreator && ch.status === 'created') {
+    actionHtml = `<button onclick="startChallenge(${ch.id})" id="start-ch-btn" style="width:100%;padding:16px;border-radius:16px;background:linear-gradient(135deg,var(--mint),var(--mint-dark));border:none;color:#000;font-size:15px;font-weight:700;margin-bottom:16px">Iniciar Desafio</button>`;
+  } else if (isCreator && ch.status === 'active') {
+    actionHtml = `<button onclick="finishChallenge(${ch.id})" id="finish-ch-btn" style="width:100%;padding:16px;border-radius:16px;background:rgba(255,71,87,0.1);border:1px solid rgba(255,71,87,0.2);color:var(--red);font-size:15px;font-weight:700;margin-bottom:16px">Finalizar Desafio</button>`;
+  }
+
+  c.innerHTML = `<div class="screen fade-in">
+    <!-- Back button -->
+    <div style="padding:16px 0 8px">
+      <button onclick="groupsView='list';renderScreen()" style="background:none;border:none;color:var(--mint);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;padding:0">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        Voltar
+      </button>
+    </div>
+
+    <div class="screen-header" style="padding-top:8px">
+      <h1>${ch.name}</h1>
+      <p>${ch.duration_type === 'monthly' ? 'Mensal' : ch.duration_days + ' dias'} • R$${ch.bet_amount} por pessoa • ${ch.status === 'active' ? 'Ativo' : ch.status === 'created' ? 'Aguardando' : 'Finalizado'}</p>
+    </div>
+
+    <!-- Prize Pool -->
+    ${pool > 0 ? `
+    <div style="background:linear-gradient(135deg,#1A1400 0%,var(--bg-card) 70%);border-radius:24px;padding:24px;margin-bottom:20px;border:1px solid rgba(255,184,0,0.15);text-align:center">
+      <p style="font-size:13px;color:var(--gold);font-weight:600;text-transform:uppercase;letter-spacing:1.2px;margin-bottom:6px">Prêmio Total</p>
+      <span class="mono" style="font-size:44px;font-weight:800;letter-spacing:-2px">R$${pool}</span>
+      ${rank ? `<div style="display:flex;justify-content:center;gap:16px;margin-top:14px">
+        <span style="font-size:12px;color:var(--text-muted)">📅 ${rank.days_remaining ?? '—'} dias restantes</span>
+        <span style="font-size:12px;color:var(--text-muted)">👥 ${entries.length} participantes</span>
+      </div>` : ''}
+    </div>` : ''}
+
+    ${podiumHtml}
+
+    <!-- Ranking / Participants -->
+    <h2 style="font-size:16px;font-weight:700;margin-bottom:12px">${sorted.length > 0 ? 'Ranking Completo' : 'Participantes'}</h2>
+    ${sorted.length > 0 ? sorted.map((e, i) => `
+      <div style="display:flex;align-items:center;gap:14px;padding:16px;background:${e.user_id === currentUser.id ? 'rgba(15,214,140,0.06)' : 'var(--bg-card)'};border-radius:16px;margin-bottom:8px;border:1px solid ${e.user_id === currentUser.id ? 'rgba(15,214,140,0.15)' : 'var(--border)'}">
+        <span class="badge-pos p${i < 3 ? i + 1 : 'n'}" style="width:32px;height:32px;border-radius:10px;font-size:14px">${i + 1}</span>
+        <span style="font-size:28px">${e.user_avatar}</span>
+        <div style="flex:1">
+          <span style="font-size:15px;font-weight:700;color:${e.user_id === currentUser.id ? 'var(--mint)' : 'var(--text)'}">${e.user_id === currentUser.id ? 'Você' : e.user_name}</span>
+        </div>
+        <div style="text-align:right">
+          <span class="mono" style="font-size:20px;font-weight:800">${e.total_cigarettes}</span>
+          <p style="margin-top:2px;font-size:11px;color:var(--text-muted)">cigarros</p>
+        </div>
+      </div>
+    `).join('') : ch.participants.map((p, i) => `
+      <div style="display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--bg-card);border-radius:14px;margin-bottom:8px;border:1px solid var(--border)">
+        <span style="font-size:24px">${p.avatar}</span>
+        <span style="font-size:14px;font-weight:600;flex:1">${p.user_id === currentUser.id ? 'Você' : p.name}</span>
+        <span style="font-size:12px;color:${p.payment_status === 'paid' ? 'var(--mint)' : 'var(--gold)'};font-weight:600">${p.payment_status === 'paid' ? 'Pago' : 'Pendente'}</span>
+      </div>
+    `).join('')}
+
+    <!-- Invite Code -->
+    <div class="card" style="margin-top:16px;text-align:center">
+      <p style="font-size:13px;color:var(--text-muted);margin-bottom:8px">Código de convite</p>
+      <span class="mono" style="font-size:20px;font-weight:700;color:var(--mint);letter-spacing:2px">${ch.invite_code}</span>
+      <p style="font-size:11px;color:var(--text-dim);margin-top:8px">Compartilhe com amigos para entrarem no desafio</p>
+    </div>
+
+    <!-- Feed & Messages -->
+    ${ch.status === 'active' ? `
+    <div style="margin-top:20px">
+      <h2 style="font-size:16px;font-weight:700;margin-bottom:12px">Feed do Grupo</h2>
+      <!-- Message Input -->
+      <div style="display:flex;gap:8px;margin-bottom:16px">
+        <input id="msg-input" type="text" placeholder="Envie uma mensagem de apoio..." maxlength="500"
+          style="flex:1;padding:14px 16px;border-radius:14px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);font-size:14px;outline:none"
+          onkeydown="if(event.key==='Enter')sendMessage(${ch.id})">
+        <button onclick="sendMessage(${ch.id})" style="width:48px;height:48px;border-radius:14px;background:var(--mint);border:none;color:#000;display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+        </button>
+      </div>
+      <!-- Quick reactions -->
+      <div style="display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap">
+        ${['💪 Força!','🎉 Parabéns!','🔥 Continue assim!','👏 Mandou bem!'].map(q => `
+          <button onclick="sendQuickMessage(${ch.id},'${q}')" style="padding:6px 12px;border-radius:10px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-muted);font-size:12px;font-weight:500">${q}</button>
+        `).join('')}
+      </div>
+      <div id="feed-container"><div class="loading"><div class="spinner"></div></div></div>
+    </div>
+    ` : ''}
+
+    ${actionHtml}
+  </div>`;
+
+  // Load feed async
+  if (ch.status === 'active') loadFeed(ch.id);
+}
+
+async function loadFeed(challengeId) {
+  const container = $('feed-container');
+  if (!container) return;
+  try {
+    const feed = await api('GET', `/api/challenges/${challengeId}/feed`);
+    if (feed.length === 0) {
+      container.innerHTML = '<p style="text-align:center;color:var(--text-dim);font-size:14px;padding:20px">Nenhuma atividade ainda. Seja o primeiro a enviar uma mensagem!</p>';
+      return;
+    }
+    container.innerHTML = feed.map(item => {
+      const isMe = item.user_id === currentUser.id;
+      const timeAgo = getTimeAgo(item.timestamp);
+      if (item.type === 'message') {
+        return `<div style="display:flex;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:22px;flex-shrink:0">${item.user_avatar}</span>
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-size:13px;font-weight:700;color:${isMe ? 'var(--mint)' : 'var(--text)'}">${isMe ? 'Você' : item.user_name}</span>
+              <span style="font-size:11px;color:var(--text-dim)">${timeAgo}</span>
+            </div>
+            <p style="font-size:14px;color:var(--text);margin-top:4px">${escapeHtml(item.text)}</p>
+          </div>
+        </div>`;
+      } else {
+        return `<div style="display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:18px;flex-shrink:0">${item.user_avatar}</span>
+          <div style="flex:1;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-size:13px;font-weight:600;color:${isMe ? 'var(--mint)' : 'var(--text-muted)'}">${isMe ? 'Você' : item.user_name}</span>
+            <span style="font-size:13px;color:var(--text-dim)">${item.text}</span>
+            <span style="font-size:11px;color:var(--text-dim);margin-left:auto">${item.date || timeAgo}</span>
+          </div>
+        </div>`;
+      }
+    }).join('');
+  } catch(e) {
+    container.innerHTML = '<p style="text-align:center;color:var(--text-dim);font-size:13px">Erro ao carregar feed</p>';
+  }
+}
+
+function escapeHtml(text) {
+  const div = document.createElement('div');
+  div.textContent = text;
+  return div.innerHTML;
+}
+
+function getTimeAgo(timestamp) {
+  if (!timestamp) return '';
+  const now = new Date();
+  const then = new Date(timestamp);
+  const diff = Math.floor((now - then) / 1000);
+  if (diff < 60) return 'agora';
+  if (diff < 3600) return Math.floor(diff / 60) + 'min';
+  if (diff < 86400) return Math.floor(diff / 3600) + 'h';
+  return Math.floor(diff / 86400) + 'd';
+}
+
+async function sendMessage(challengeId) {
+  const input = $('msg-input');
+  const content = input.value.trim();
+  if (!content) return;
+  input.value = '';
+  try {
+    await api('POST', `/api/challenges/${challengeId}/messages`, { content });
+    loadFeed(challengeId);
+  } catch(e) { alert(e.message); }
+}
+
+async function sendQuickMessage(challengeId, text) {
+  try {
+    await api('POST', `/api/challenges/${challengeId}/messages`, { content: text, type: 'support' });
+    loadFeed(challengeId);
+  } catch(e) { alert(e.message); }
+}
+
+async function startChallenge(id) {
+  const btn = $('start-ch-btn');
+  btn.disabled = true; btn.textContent = 'Iniciando...';
+  try {
+    await api('POST', `/api/challenges/${id}/start`);
+    renderScreen();
+  } catch(e) { alert(e.message); btn.disabled = false; btn.textContent = 'Iniciar Desafio'; }
+}
+
+async function finishChallenge(id) {
+  if (!confirm('Tem certeza que deseja finalizar o desafio? Esta ação não pode ser desfeita.')) return;
+  const btn = $('finish-ch-btn');
+  btn.disabled = true; btn.textContent = 'Finalizando...';
+  try {
+    await api('POST', `/api/challenges/${id}/finish`);
+    renderScreen();
+  } catch(e) { alert(e.message); btn.disabled = false; btn.textContent = 'Finalizar Desafio'; }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Create Challenge Wizard
+// ═══════════════════════════════════════════════════════════
+
+let wizardStep = 1;
+let wizardData = { name: '', duration_type: 'monthly', duration_days: 30, bet_amount: 50, prize_amount: 0, min_participants: 2, max_participants: 20 };
+
+function renderCreateChallenge(c) {
+  const totalSteps = 4;
+  const progressPct = (wizardStep / totalSteps) * 100;
+
+  let stepContent = '';
+  if (wizardStep === 1) {
+    stepContent = `
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:8px">Nome do Desafio</h2>
+      <p style="color:var(--text-muted);font-size:14px;margin-bottom:24px">Escolha um nome que motive o grupo!</p>
+      <input id="wiz-name" type="text" placeholder="Ex: Equipe Saúde, Amigos Fit..." value="${wizardData.name}" oninput="wizardData.name=this.value"
+        style="width:100%;padding:18px 20px;border-radius:16px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);font-size:16px;outline:none;margin-bottom:16px">
+      <div style="display:flex;flex-wrap:wrap;gap:8px">
+        ${['Equipe Saúde','Amigos Fit','Desafio Total','Sem Fumaça'].map(s => `
+          <button onclick="document.getElementById('wiz-name').value='${s}';wizardData.name='${s}'" style="padding:8px 14px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border);color:var(--text-muted);font-size:13px;font-weight:500">${s}</button>
+        `).join('')}
+      </div>
+    `;
+  } else if (wizardStep === 2) {
+    stepContent = `
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:8px">Duração e Regras</h2>
+      <p style="color:var(--text-muted);font-size:14px;margin-bottom:24px">Defina por quanto tempo vai durar o desafio</p>
+
+      <p style="font-size:13px;color:var(--text-muted);font-weight:600;margin-bottom:10px;text-transform:uppercase;letter-spacing:1px">Duração</p>
+      <div style="display:flex;gap:8px;margin-bottom:24px">
+        ${[{label:'7 dias',type:'weekly',days:7},{label:'30 dias',type:'monthly',days:30},{label:'90 dias',type:'quarterly',days:90},{label:'365 dias',type:'yearly',days:365}].map(d => `
+          <button onclick="wizardData.duration_type='${d.type}';wizardData.duration_days=${d.days};renderScreen()"
+            style="flex:1;padding:12px 8px;border-radius:14px;background:${wizardData.duration_days===d.days?'rgba(15,214,140,0.12)':'var(--bg-input)'};border:1px solid ${wizardData.duration_days===d.days?'var(--mint)':'var(--border)'};color:${wizardData.duration_days===d.days?'var(--mint)':'var(--text-muted)'};font-size:13px;font-weight:600">${d.label}</button>
+        `).join('')}
+      </div>
+
+      <p style="font-size:13px;color:var(--text-muted);font-weight:600;margin-bottom:10px;text-transform:uppercase;letter-spacing:1px">Participantes</p>
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:24px">
+        <div style="flex:1">
+          <label style="font-size:12px;color:var(--text-dim)">Mínimo</label>
+          <input type="number" min="2" max="20" value="${wizardData.min_participants}" onchange="wizardData.min_participants=parseInt(this.value)"
+            style="width:100%;padding:12px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);font-size:16px;text-align:center;outline:none;margin-top:4px">
+        </div>
+        <span style="color:var(--text-dim);margin-top:16px">—</span>
+        <div style="flex:1">
+          <label style="font-size:12px;color:var(--text-dim)">Máximo</label>
+          <input type="number" min="2" max="50" value="${wizardData.max_participants}" onchange="wizardData.max_participants=parseInt(this.value)"
+            style="width:100%;padding:12px;border-radius:12px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);font-size:16px;text-align:center;outline:none;margin-top:4px">
+        </div>
+      </div>
+    `;
+  } else if (wizardStep === 3) {
+    stepContent = `
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:8px">Valor da Aposta</h2>
+      <p style="color:var(--text-muted);font-size:14px;margin-bottom:24px">Quanto cada participante vai apostar?</p>
+
+      <div style="text-align:center;margin-bottom:24px">
+        <span class="mono" style="font-size:56px;font-weight:800;color:var(--gold)">R$${wizardData.bet_amount}</span>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:8px">por pessoa</p>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-bottom:24px;justify-content:center;flex-wrap:wrap">
+        ${[0, 10, 25, 50, 100, 200].map(v => `
+          <button onclick="wizardData.bet_amount=${v};renderScreen()"
+            style="padding:10px 18px;border-radius:12px;background:${wizardData.bet_amount===v?'rgba(255,184,0,0.12)':'var(--bg-input)'};border:1px solid ${wizardData.bet_amount===v?'var(--gold)':'var(--border)'};color:${wizardData.bet_amount===v?'var(--gold)':'var(--text-muted)'};font-size:14px;font-weight:600">${v===0?'Grátis':'R$'+v}</button>
+        `).join('')}
+      </div>
+    `;
+  } else if (wizardStep === 4) {
+    const autoPool = wizardData.bet_amount * wizardData.max_participants;
+    const displayPrize = wizardData.prize_amount > 0 ? wizardData.prize_amount : autoPool;
+    stepContent = `
+      <h2 style="font-size:20px;font-weight:800;margin-bottom:8px">🏆 Valor do Prêmio</h2>
+      <p style="color:var(--text-muted);font-size:14px;margin-bottom:24px">Defina o prêmio total para o vencedor do desafio</p>
+
+      <div style="text-align:center;margin-bottom:16px">
+        <span class="mono" style="font-size:56px;font-weight:800;color:var(--mint)">R$${displayPrize}</span>
+        <p style="font-size:13px;color:var(--text-muted);margin-top:8px">prêmio para o vencedor</p>
+      </div>
+
+      <!-- Auto ou Personalizado -->
+      <div style="display:flex;gap:8px;margin-bottom:16px">
+        <button onclick="wizardData.prize_amount=0;renderScreen()"
+          style="flex:1;padding:14px;border-radius:14px;background:${wizardData.prize_amount===0?'rgba(15,214,140,0.12)':'var(--bg-input)'};border:1px solid ${wizardData.prize_amount===0?'var(--mint)':'var(--border)'};color:${wizardData.prize_amount===0?'var(--mint)':'var(--text-muted)'};font-size:14px;font-weight:600">
+          🔄 Automático
+        </button>
+        <button onclick="wizardData.prize_amount=wizardData.prize_amount||${autoPool};renderScreen()"
+          style="flex:1;padding:14px;border-radius:14px;background:${wizardData.prize_amount>0?'rgba(15,214,140,0.12)':'var(--bg-input)'};border:1px solid ${wizardData.prize_amount>0?'var(--mint)':'var(--border)'};color:${wizardData.prize_amount>0?'var(--mint)':'var(--text-muted)'};font-size:14px;font-weight:600">
+          ✏️ Personalizado
+        </button>
+      </div>
+
+      ${wizardData.prize_amount === 0 ? `
+        <div class="card" style="background:rgba(15,214,140,0.05);border-color:rgba(15,214,140,0.1)">
+          <p style="font-size:13px;color:var(--text-muted);text-align:center">
+            💡 O prêmio será calculado automaticamente:<br>
+            <span style="color:var(--mint);font-weight:700">Aposta (R$${wizardData.bet_amount}) × Nº de participantes</span>
+          </p>
+        </div>
+      ` : `
+        <div style="margin-bottom:16px">
+          <input id="wiz-prize" type="number" min="0" step="10" value="${wizardData.prize_amount}"
+            oninput="wizardData.prize_amount=Math.max(0,parseInt(this.value)||0);document.getElementById('prize-display').textContent='R$'+wizardData.prize_amount"
+            style="width:100%;padding:18px 20px;border-radius:16px;background:var(--bg-input);border:1px solid var(--border);color:var(--text);font-size:20px;text-align:center;outline:none;font-family:'JetBrains Mono',monospace;font-weight:700">
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:16px;justify-content:center;flex-wrap:wrap">
+          ${[100, 250, 500, 1000, 2000, 5000].map(v => `
+            <button onclick="wizardData.prize_amount=${v};renderScreen()"
+              style="padding:8px 16px;border-radius:12px;background:${wizardData.prize_amount===v?'rgba(15,214,140,0.12)':'var(--bg-input)'};border:1px solid ${wizardData.prize_amount===v?'var(--mint)':'var(--border)'};color:${wizardData.prize_amount===v?'var(--mint)':'var(--text-muted)'};font-size:13px;font-weight:600">R$${v}</button>
+          `).join('')}
+        </div>
+      `}
+
+      <!-- Resumo Final -->
+      <div class="card" style="background:linear-gradient(135deg,#0B3D2E 0%,var(--bg-card) 60%);border-color:rgba(15,214,140,0.12);margin-top:16px">
+        <h3 style="font-size:14px;font-weight:700;color:var(--mint);margin-bottom:14px;text-transform:uppercase;letter-spacing:1px">Resumo do Desafio</h3>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">Nome</span>
+          <span style="font-weight:700;font-size:14px">${wizardData.name || '—'}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">Duração</span>
+          <span style="font-weight:700;font-size:14px">${wizardData.duration_days} dias</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">Aposta</span>
+          <span style="font-weight:700;font-size:14px;color:var(--gold)">${wizardData.bet_amount === 0 ? 'Grátis' : 'R$' + wizardData.bet_amount}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">🏆 Prêmio</span>
+          <span id="prize-display" style="font-weight:700;font-size:14px;color:var(--mint)">R$${displayPrize}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0">
+          <span style="color:var(--text-muted);font-size:14px">Participantes</span>
+          <span style="font-weight:700;font-size:14px">${wizardData.min_participants}–${wizardData.max_participants}</span>
+        </div>
+      </div>
+    `;
+  }
+
+  c.innerHTML = `<div class="screen fade-in">
+    <!-- Back -->
+    <div style="padding:16px 0 8px">
+      <button onclick="${wizardStep > 1 ? 'wizardStep--;renderScreen()' : "wizardStep=1;wizardData={name:'',duration_type:'monthly',duration_days:30,bet_amount:50,prize_amount:0,min_participants:2,max_participants:20};groupsView='list';renderScreen()"}" style="background:none;border:none;color:var(--mint);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;padding:0">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        ${wizardStep > 1 ? 'Voltar' : 'Cancelar'}
+      </button>
+    </div>
+
+    <!-- Progress -->
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px">
+      <div style="flex:1;height:4px;border-radius:4px;background:var(--bg-input);overflow:hidden">
+        <div style="width:${progressPct}%;height:100%;background:var(--mint);border-radius:4px;transition:width 0.3s"></div>
+      </div>
+      <span style="font-size:12px;color:var(--text-muted);font-weight:600">Passo ${wizardStep}/4</span>
+    </div>
+
+    ${stepContent}
+
+    <!-- Navigation -->
+    <div style="margin-top:24px">
+      ${wizardStep < 4 ? `
+        <button onclick="if(wizardStep===1 && !wizardData.name.trim()){alert('Digite um nome para o desafio');return;}wizardStep++;renderScreen()" class="btn-primary">Próximo</button>
+      ` : `
+        <button onclick="submitChallenge()" id="submit-ch-btn" class="btn-primary" style="display:flex;align-items:center;justify-content:center;gap:8px">
+          Criar Desafio
+        </button>
+      `}
+    </div>
+  </div>`;
+}
+
+async function submitChallenge() {
+  const btn = $('submit-ch-btn');
+  btn.disabled = true; btn.textContent = 'Criando...';
+  try {
+    const ch = await api('POST', '/api/challenges/create', wizardData);
+    wizardStep = 1;
+    wizardData = { name: '', duration_type: 'monthly', duration_days: 30, bet_amount: 50, min_participants: 2, max_participants: 20 };
+    selectedChallengeId = ch.id;
+    groupsView = 'detail';
+    renderScreen();
+  } catch(e) {
+    alert(e.message);
+    btn.disabled = false; btn.textContent = 'Criar Desafio';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Join Challenge Screen
+// ═══════════════════════════════════════════════════════════
+
+function renderJoinChallenge(c) {
+  c.innerHTML = `<div class="screen fade-in">
+    <div style="padding:16px 0 8px">
+      <button onclick="groupsView='list';renderScreen()" style="background:none;border:none;color:var(--mint);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;padding:0">
+        <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+        Voltar
+      </button>
+    </div>
+
+    <div style="text-align:center;padding:20px 0 32px">
+      <div style="width:80px;height:80px;border-radius:28px;margin:0 auto 16px;background:rgba(52,120,246,0.1);border:1px solid rgba(52,120,246,0.2);display:flex;align-items:center;justify-content:center;font-size:36px">🔗</div>
+      <h1 style="font-size:24px;font-weight:800;margin-bottom:8px">Entrar no Desafio</h1>
+      <p style="color:var(--text-muted);font-size:14px">Digite o código de convite que você recebeu</p>
+    </div>
+
+    <div id="join-error" class="error-msg" style="display:none"></div>
+    <div id="join-success" style="display:none;padding:12px 16px;border-radius:12px;background:rgba(15,214,140,0.1);border:1px solid rgba(15,214,140,0.2);color:var(--mint);font-size:14px;font-weight:600;margin-bottom:12px;text-align:center"></div>
+
+    <input id="join-code" type="text" placeholder="Cole o código aqui" maxlength="20"
+      style="width:100%;padding:20px;border-radius:16px;background:var(--bg-input);border:1px solid var(--border);color:var(--mint);font-size:22px;font-weight:700;text-align:center;letter-spacing:3px;outline:none;font-family:'JetBrains Mono',monospace">
+
+    <button onclick="doJoinChallenge()" id="join-btn" class="btn-primary" style="margin-top:16px;display:flex;align-items:center;justify-content:center;gap:8px">
+      <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>
+      Entrar no Desafio
+    </button>
+  </div>`;
+}
+
+async function doJoinChallenge() {
+  const code = $('join-code').value.trim();
+  const btn = $('join-btn');
+  const err = $('join-error');
+  const success = $('join-success');
+  err.style.display = 'none'; success.style.display = 'none';
+
+  if (!code) { err.textContent = 'Digite o código de convite'; err.style.display = 'block'; return; }
+
+  btn.disabled = true; btn.innerHTML = '<div class="spinner" style="width:20px;height:20px;border-width:2px"></div>';
+  try {
+    const ch = await api('POST', '/api/challenges/join', { invite_code: code });
+    success.textContent = `Você entrou no desafio "${ch.name}"!`;
+    success.style.display = 'block';
+    btn.innerHTML = 'Entrou!'; btn.style.background = 'var(--mint-dark)';
+    setTimeout(() => {
+      selectedChallengeId = ch.id;
+      groupsView = 'detail';
+      renderScreen();
+    }, 1500);
+  } catch(e) {
+    err.textContent = e.message; err.style.display = 'block';
+    btn.disabled = false;
+    btn.innerHTML = `<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg> Entrar no Desafio`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// Stats Screen
+// ═══════════════════════════════════════════════════════════
+
+async function renderStats(c) {
+  const stats = await api('GET', '/api/stats/me');
+
+  c.innerHTML = `<div class="screen fade-in">
+    <div class="screen-header">
+      <h1>Estatísticas</h1>
+      <p>Seu progresso completo</p>
+    </div>
+
+    <!-- Big Stat Cards -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+      ${[
+        { icon: '🎯', label: 'Streak atual', value: stats.current_streak + 'd', sub: `recorde: ${stats.longest_streak}d`, color: 'var(--mint)' },
+        { icon: '💰', label: 'Economia total', value: 'R$' + stats.money_saved, sub: `em ${stats.total_days_logged} dias`, color: 'var(--gold)' },
+        { icon: '🚭', label: 'Média por dia', value: stats.avg_per_day.toString(), sub: `melhor: ${stats.best_day} cigs`, color: 'var(--blue)' },
+        { icon: '🏆', label: 'Desafios vencidos', value: stats.challenges_won + '/' + stats.challenges_total, sub: stats.challenges_total > 0 ? Math.round(stats.challenges_won / stats.challenges_total * 100) + '% taxa vitória' : 'nenhum ainda', color: 'var(--mint)' },
+      ].map(s => `
+        <div class="card" style="padding:20px">
+          <span style="font-size:28px">${s.icon}</span>
+          <p style="font-size:12px;color:var(--text-muted);margin:10px 0 4px;font-weight:500">${s.label}</p>
+          <span class="mono" style="font-size:28px;font-weight:800;color:${s.color};letter-spacing:-1px">${s.value}</span>
+          <p style="font-size:11px;color:var(--text-dim);margin-top:6px">${s.sub}</p>
+        </div>
+      `).join('')}
+    </div>
+
+    <!-- Health Timeline -->
+    <div style="margin-bottom:20px">
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:14px">Recuperação do Corpo</h2>
+      <div class="card">
+        ${[
+          { time: '20min', benefit: 'Pressão arterial normaliza', done: true },
+          { time: '8h', benefit: 'Oxigênio no sangue normaliza', done: true },
+          { time: '48h', benefit: 'Olfato e paladar melhoram', done: true },
+          { time: '2 sem', benefit: 'Circulação sanguínea melhora', done: stats.current_streak >= 14 },
+          { time: '3 meses', benefit: 'Função pulmonar melhora 30%', done: stats.current_streak >= 90 },
+        ].map((item, i, arr) => `
+          <div style="display:flex;gap:14px;${i < arr.length - 1 ? 'margin-bottom:16px' : ''}">
+            <div style="display:flex;flex-direction:column;align-items:center">
+              <div style="width:28px;height:28px;border-radius:50%;background:${item.done ? 'var(--mint)' : 'rgba(255,255,255,0.06)'};display:flex;align-items:center;justify-content:center;border:${item.done ? 'none' : '2px solid var(--border)'};flex-shrink:0">
+                ${item.done ? '<svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#000" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>' : ''}
+              </div>
+              ${i < arr.length - 1 ? `<div style="width:2px;height:16px;background:${item.done ? 'var(--mint)' : 'var(--border)'};margin-top:4px"></div>` : ''}
+            </div>
+            <div>
+              <span class="mono" style="font-size:12px;color:${item.done ? 'var(--mint)' : 'var(--text-muted)'};font-weight:700">${item.time}</span>
+              <p style="margin-top:2px;font-size:14px;color:${item.done ? 'var(--text)' : 'var(--text-dim)'};font-weight:500">${item.benefit}</p>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Summary -->
+    <div>
+      <h2 style="font-size:18px;font-weight:700;margin-bottom:14px">Resumo Geral</h2>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">Dias registrados</span>
+          <span class="mono" style="font-weight:700">${stats.total_days_logged}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">Total de cigarros</span>
+          <span class="mono" style="font-weight:700">${stats.total_cigarettes}</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)">
+          <span style="color:var(--text-muted);font-size:14px">Melhor dia</span>
+          <span class="mono" style="font-weight:700;color:var(--mint)">${stats.best_day} cigarros</span>
+        </div>
+        <div style="display:flex;justify-content:space-between;padding:8px 0">
+          <span style="color:var(--text-muted);font-size:14px">Pior dia</span>
+          <span class="mono" style="font-weight:700;color:var(--red)">${stats.worst_day} cigarros</span>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// Profile Screen
+// ═══════════════════════════════════════════════════════════
+
+async function renderProfile(c) {
+  const stats = await api('GET', '/api/stats/me');
+  const challenges = await api('GET', '/api/challenges/my');
+
+  c.innerHTML = `<div class="screen fade-in">
+    <div style="padding:16px 0 24px;text-align:center">
+      <div style="width:80px;height:80px;border-radius:28px;margin:0 auto 14px;background:linear-gradient(135deg,var(--mint),var(--blue));display:flex;align-items:center;justify-content:center;font-size:40px;box-shadow:0 8px 32px var(--mint-glow)">${currentUser.avatar}</div>
+      <h1 style="font-size:24px;font-weight:800">${currentUser.name}</h1>
+      <p style="margin-top:4px;font-size:14px;color:var(--text-muted)">Membro desde ${currentUser.created_at.split(' ')[0]}</p>
+    </div>
+
+    <!-- Badges -->
+    <div class="card">
+      <h3 style="font-size:15px;font-weight:700;margin-bottom:14px">Conquistas</h3>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        ${[
+          { emoji: '🔥', label: `${stats.current_streak}d streak`, earned: stats.current_streak >= 3 },
+          { emoji: '🏆', label: 'Vencedor', earned: stats.challenges_won > 0 },
+          { emoji: '💪', label: 'Reduziu 50%', earned: stats.avg_per_day < 5 },
+          { emoji: '⭐', label: '30 dias', earned: stats.total_days_logged >= 30 },
+          { emoji: '🎯', label: 'Zero day', earned: stats.best_day === 0 },
+        ].map(b => `
+          <div style="padding:10px 14px;border-radius:14px;background:${b.earned ? 'rgba(15,214,140,0.08)' : 'rgba(255,255,255,0.03)'};border:1px solid ${b.earned ? 'rgba(15,214,140,0.15)' : 'var(--border)'};display:flex;align-items:center;gap:8px;opacity:${b.earned ? 1 : 0.4}">
+            <span style="font-size:20px">${b.emoji}</span>
+            <span style="font-size:12px;font-weight:600;color:${b.earned ? 'var(--text)' : 'var(--text-dim)'}">${b.label}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+
+    <!-- Challenge History -->
+    <div class="card">
+      <h3 style="font-size:15px;font-weight:700;margin-bottom:14px">Histórico de Desafios</h3>
+      ${challenges.length === 0 ? '<p style="color:var(--text-muted);font-size:14px">Nenhum desafio ainda</p>' :
+        challenges.map((ch, i) => {
+          const isActive = ch.status === 'active';
+          const isFinished = ch.status === 'finished';
+          const myRank = ch.rankings.find(r => r.user_id === currentUser.id);
+          const won = myRank && myRank.position === 1 && isFinished;
+          const icon = isActive ? '⏳' : won ? '🏆' : '📉';
+          const statusText = isActive ? 'Em andamento' : won ? `1º lugar 🏆` : myRank ? `${myRank.position}º lugar` : '—';
+          const prizeText = isActive ? `R$${ch.bet_amount * ch.participants.length}` : won ? `+R$${ch.bet_amount * ch.participants.length}` : `-R$${ch.bet_amount}`;
+          const prizeColor = isActive ? 'var(--text-muted)' : won ? 'var(--mint)' : 'var(--red)';
+          return `<div style="display:flex;align-items:center;gap:14px;padding:14px 0;${i > 0 ? 'border-top:1px solid var(--border)' : ''}">
+            <div style="width:40px;height:40px;border-radius:14px;background:${isActive ? 'var(--blue-glow)' : won ? 'var(--mint-glow)' : 'var(--red-glow)'};display:flex;align-items:center;justify-content:center;font-size:18px">${icon}</div>
+            <div style="flex:1">
+              <span style="font-size:14px;font-weight:600">${ch.name}</span>
+              <p style="margin-top:2px;font-size:12px;color:var(--text-muted)">${statusText}</p>
+            </div>
+            <span class="mono" style="font-size:14px;font-weight:700;color:${prizeColor}">${prizeText}</span>
+          </div>`;
+        }).join('')
+      }
+    </div>
+
+    <!-- Settings -->
+    <div class="card" style="padding:4px 0">
+      ${['Editar Perfil','Notificações','Pagamentos','Privacidade','Ajuda & Suporte'].map((item, i) => `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:16px 20px;${i > 0 ? 'border-top:1px solid var(--border)' : ''};cursor:pointer">
+          <span style="font-size:14px;font-weight:500">${item}</span>
+          <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--text-dim)" stroke-width="2" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+        </div>
+      `).join('')}
+    </div>
+
+    <!-- Logout -->
+    <button onclick="logout()" style="width:100%;padding:16px;border-radius:16px;background:rgba(255,71,87,0.08);border:1px solid rgba(255,71,87,0.15);color:var(--red);font-size:15px;font-weight:600;margin-top:16px">
+      Sair da conta
+    </button>
+  </div>`;
+}
+
+function logout() {
+  token = null;
+  currentUser = null;
+  localStorage.removeItem('qb_token');
+  cache = {};
+  showLogin();
+}
+
+// ═══════════════════════════════════════════════════════════
+// Init
+// ═══════════════════════════════════════════════════════════
+
+async function init() {
+  if (token) {
+    try {
+      currentUser = await api('GET', '/api/auth/me');
+      $('tab-bar').style.display = 'flex';
+      switchTab('home');
+    } catch(e) {
+      token = null;
+      localStorage.removeItem('qb_token');
+      showLogin();
+    }
+  } else {
+    showLogin();
+  }
+}
+
+init();
+</script>
+</body>
+</html>

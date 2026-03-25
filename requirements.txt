@@ -1,0 +1,2 @@
+# Stop Smoke - Zero dependencies (Python stdlib only)
+# This file is required by Render.com for Python detection
