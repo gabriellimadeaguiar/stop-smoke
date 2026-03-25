@@ -417,6 +417,48 @@ def get_me(req, **kw):
         return
     req._send(200, user_out(user))
 
+@route("PUT", "/api/auth/me")
+def update_me(req, **kw):
+    uid = req._require_auth()
+    if not uid:
+        return
+    body = req._read_body()
+    with get_db() as db:
+        user = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        if not user:
+            req._send(404, {"detail": "Usuário não encontrado"})
+            return
+        name = body.get("name", "").strip()
+        avatar = body.get("avatar", "").strip()
+        email = body.get("email", "").strip()
+        new_password = body.get("new_password", "")
+        current_password = body.get("current_password", "")
+
+        if name:
+            db.execute("UPDATE users SET name=? WHERE id=?", (name, uid))
+        if avatar:
+            db.execute("UPDATE users SET avatar=? WHERE id=?", (avatar, uid))
+        if email and email != user["email"]:
+            existing = db.execute("SELECT id FROM users WHERE email=? AND id!=?", (email, uid)).fetchone()
+            if existing:
+                req._send(400, {"detail": "Email já está em uso"})
+                return
+            db.execute("UPDATE users SET email=? WHERE id=?", (email, uid))
+        if new_password:
+            if not current_password:
+                req._send(400, {"detail": "Senha atual é obrigatória"})
+                return
+            if not verify_password(current_password, user["password_hash"]):
+                req._send(400, {"detail": "Senha atual incorreta"})
+                return
+            if len(new_password) < 6:
+                req._send(400, {"detail": "Nova senha deve ter pelo menos 6 caracteres"})
+                return
+            db.execute("UPDATE users SET password_hash=? WHERE id=?", (hash_password(new_password), uid))
+
+        updated = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+        req._send(200, user_out(updated))
+
 
 # ═══════════════════════════════════════════════════════════
 # Routes: Consumption
