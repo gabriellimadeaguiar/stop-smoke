@@ -16,7 +16,11 @@ import base64
 import os
 import re
 import time
+import queue
+import threading
+import random as _random
 from http.server import HTTPServer, BaseHTTPRequestHandler
+from socketserver import ThreadingMixIn
 from urllib.parse import urlparse, parse_qs
 from datetime import date, datetime, timedelta
 from contextlib import contextmanager
@@ -262,6 +266,19 @@ class Handler(BaseHTTPRequestHandler):
         except FileNotFoundError:
             self._send(404, {"detail": "index.html not found"})
 
+    def _serve_game_html(self):
+        html_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "game.html")
+        try:
+            with open(html_path, "rb") as f:
+                body = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+        except FileNotFoundError:
+            self._send(404, {"detail": "game.html not found"})
+
     def _handle(self, method):
         parsed = urlparse(self.path)
         path = parsed.path.rstrip("/") or "/"
@@ -270,6 +287,10 @@ class Handler(BaseHTTPRequestHandler):
         # Serve frontend on root GET
         if method == "GET" and path == "/":
             self._serve_html()
+            return
+
+        if method == "GET" and path == "/game":
+            self._serve_game_html()
             return
 
         handler, params = match_route(method, path)
@@ -1112,6 +1133,261 @@ def seed_demo_data():
 
 
 # ═══════════════════════════════════════════════════════════
+# Game: STOP! Multiplayer — In-memory state
+# ═══════════════════════════════════════════════════════════
+
+_game_lock = threading.Lock()
+_rooms: dict = {}          # code -> room dict
+_sse_queues: dict = {}     # code -> list[queue.Queue]
+
+GAME_CATEGORIES = ["Nome", "Animal", "Cidade", "Fruta", "Objeto", "Cor"]
+GAME_LETTERS    = list("BCDFGHJLMNPRSTV")
+GAME_TIMER      = 90
+
+def _room_code() -> str:
+    return "".join(_random.choices("BCDFGHJLMNPRSTV", k=4))
+
+def _broadcast(code: str, data: dict):
+    payload = f"event: update\ndata: {json.dumps(data, ensure_ascii=False, default=str)}\n\n"
+    with _game_lock:
+        queues = list(_sse_queues.get(code, []))
+    for q in queues:
+        try:
+            q.put_nowait(payload)
+        except queue.Full:
+            pass
+
+def _room_view(room: dict) -> dict:
+    return {k: v for k, v in room.items() if k != "_timer"}
+
+def _score_round(room: dict):
+    categories = room["categories"]
+    answers = room["answers"]
+    scores = {pid: 0 for pid in answers}
+    for cat in categories:
+        cat_answers = {pid: (ans.get(cat) or "").strip().upper() for pid, ans in answers.items()}
+        counts: dict = {}
+        for a in cat_answers.values():
+            if a:
+                counts[a] = counts.get(a, 0) + 1
+        for pid, a in cat_answers.items():
+            if a:
+                scores[pid] += 10 if counts[a] == 1 else 5
+    room["round_scores"] = scores
+    for player in room["players"]:
+        player["score"] += scores.get(player["id"], 0)
+
+def _schedule_timer(code: str, delay: int):
+    def _auto_stop():
+        time.sleep(delay)
+        with _game_lock:
+            room = _rooms.get(code)
+            if not room or room["state"] != "playing":
+                return
+            room["state"] = "scoring"
+            room["stopped_by"] = "timer"
+            _score_round(room)
+            view = _room_view(room)
+        _broadcast(code, view)
+    t = threading.Thread(target=_auto_stop, daemon=True)
+    t.start()
+
+
+# ── Game routes ───────────────────────────────────────────
+
+@route("POST", "/api/game/rooms")
+def game_create_room(req, **kw):
+    body = req._read_body()
+    name = (body.get("name") or "").strip()[:30]
+    avatar = (body.get("avatar") or "😀")
+    if not name:
+        req._send(400, {"detail": "Nome é obrigatório"}); return
+    player_id = secrets.token_hex(8)
+    with _game_lock:
+        code = _room_code()
+        while code in _rooms:
+            code = _room_code()
+        player = {"id": player_id, "name": name, "avatar": avatar, "score": 0, "online": True}
+        room = {
+            "code": code, "host": player_id, "state": "lobby",
+            "players": [player], "round": 0, "max_rounds": 5,
+            "letter": None, "categories": GAME_CATEGORIES, "timer": GAME_TIMER,
+            "round_start": None, "stopped_by": None, "answers": {}, "round_scores": {},
+        }
+        _rooms[code] = room
+    req._send(200, {"player_id": player_id, "room": _room_view(room)})
+
+@route("POST", "/api/game/rooms/{code}/join")
+def game_join_room(req, params, **kw):
+    code = params["code"].upper()
+    body = req._read_body()
+    name = (body.get("name") or "").strip()[:30]
+    avatar = (body.get("avatar") or "😀")
+    if not name:
+        req._send(400, {"detail": "Nome é obrigatório"}); return
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        if room["state"] != "lobby":
+            req._send(400, {"detail": "Jogo já começou"}); return
+        if len(room["players"]) >= 10:
+            req._send(400, {"detail": "Sala cheia"}); return
+        player_id = secrets.token_hex(8)
+        player = {"id": player_id, "name": name, "avatar": avatar, "score": 0, "online": True}
+        room["players"].append(player)
+        view = _room_view(room)
+    _broadcast(code, view)
+    req._send(200, {"player_id": player_id, "room": view})
+
+@route("GET", "/api/game/rooms/{code}")
+def game_get_room(req, params, **kw):
+    code = params["code"].upper()
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        view = _room_view(room)
+    req._send(200, view)
+
+@route("POST", "/api/game/rooms/{code}/start")
+def game_start(req, params, **kw):
+    code = params["code"].upper()
+    body = req._read_body()
+    player_id = body.get("player_id")
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        if room["host"] != player_id:
+            req._send(403, {"detail": "Apenas o host pode iniciar"}); return
+        if room["state"] != "lobby":
+            req._send(400, {"detail": "Jogo já iniciado"}); return
+        if len(room["players"]) < 2:
+            req._send(400, {"detail": "Precisa de pelo menos 2 jogadores"}); return
+        room.update({"round": 1, "state": "playing",
+                     "letter": _random.choice(GAME_LETTERS),
+                     "round_start": time.time(), "stopped_by": None,
+                     "answers": {}, "round_scores": {}})
+        view = _room_view(room)
+    _broadcast(code, view)
+    _schedule_timer(code, GAME_TIMER)
+    req._send(200, view)
+
+@route("POST", "/api/game/rooms/{code}/stop")
+def game_stop(req, params, **kw):
+    code = params["code"].upper()
+    body = req._read_body()
+    player_id = body.get("player_id")
+    answers = body.get("answers", {})
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        if room["state"] != "playing":
+            req._send(400, {"detail": "Rodada não está em andamento"}); return
+        room["state"] = "scoring"
+        room["stopped_by"] = player_id
+        if player_id and answers:
+            room["answers"][player_id] = answers
+        _score_round(room)
+        view = _room_view(room)
+    _broadcast(code, view)
+    req._send(200, view)
+
+@route("POST", "/api/game/rooms/{code}/answers")
+def game_answers(req, params, **kw):
+    code = params["code"].upper()
+    body = req._read_body()
+    player_id = body.get("player_id")
+    answers = body.get("answers", {})
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        if room["state"] in ("playing", "scoring") and player_id:
+            room["answers"][player_id] = answers
+        view = _room_view(room)
+    req._send(200, view)
+
+@route("POST", "/api/game/rooms/{code}/next")
+def game_next(req, params, **kw):
+    code = params["code"].upper()
+    body = req._read_body()
+    player_id = body.get("player_id")
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        if room["host"] != player_id:
+            req._send(403, {"detail": "Apenas o host pode continuar"}); return
+        if room["round"] >= room["max_rounds"]:
+            room["state"] = "finished"
+        else:
+            room.update({"round": room["round"] + 1, "state": "playing",
+                         "letter": _random.choice(GAME_LETTERS),
+                         "round_start": time.time(), "stopped_by": None,
+                         "answers": {}, "round_scores": {}})
+        view = _room_view(room)
+    _broadcast(code, view)
+    if room["state"] == "playing":
+        _schedule_timer(code, GAME_TIMER)
+    req._send(200, view)
+
+@route("GET", "/api/game/events/{code}/{player_id}")
+def game_sse(req, params, **kw):
+    code = params["code"].upper()
+    player_id = params["player_id"]
+    with _game_lock:
+        room = _rooms.get(code)
+        if not room:
+            req._send(404, {"detail": "Sala não encontrada"}); return
+        # Mark player online
+        for p in room["players"]:
+            if p["id"] == player_id:
+                p["online"] = True
+                break
+        view = _room_view(room)
+
+    q: queue.Queue = queue.Queue(maxsize=50)
+    with _game_lock:
+        _sse_queues.setdefault(code, []).append(q)
+
+    req.send_response(200)
+    req.send_header("Content-Type", "text/event-stream")
+    req.send_header("Cache-Control", "no-cache")
+    req.send_header("Access-Control-Allow-Origin", "*")
+    req.send_header("X-Accel-Buffering", "no")
+    req.end_headers()
+    try:
+        # Send initial state immediately
+        initial = f"event: update\ndata: {json.dumps(view, ensure_ascii=False, default=str)}\n\n"
+        req.wfile.write(initial.encode())
+        req.wfile.flush()
+        while True:
+            try:
+                msg = q.get(timeout=25)
+                req.wfile.write(msg.encode())
+                req.wfile.flush()
+            except queue.Empty:
+                req.wfile.write(b": ping\n\n")
+                req.wfile.flush()
+    except (BrokenPipeError, ConnectionResetError, OSError):
+        pass
+    finally:
+        with _game_lock:
+            lst = _sse_queues.get(code, [])
+            if q in lst:
+                lst.remove(q)
+            room = _rooms.get(code)
+            if room:
+                for p in room["players"]:
+                    if p["id"] == player_id:
+                        p["online"] = False
+                        break
+
+
+# ═══════════════════════════════════════════════════════════
 # Main
 # ═══════════════════════════════════════════════════════════
 
@@ -1144,13 +1420,17 @@ if __name__ == "__main__":
 
     print()
     print(f"🚀 Server running at http://localhost:{PORT}")
+    print(f"🎮 STOP! game at     http://localhost:{PORT}/game")
     print(f"📄 API docs at      http://localhost:{PORT}/api/docs")
     print(f"❤️  Health check at  http://localhost:{PORT}/api/health")
     print()
     print("Press Ctrl+C to stop")
     print("─" * 42)
 
-    server = HTTPServer((HOST, PORT), Handler)
+    class ThreadingHTTPServer(ThreadingMixIn, HTTPServer):
+        daemon_threads = True
+
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
